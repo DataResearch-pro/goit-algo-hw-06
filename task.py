@@ -1,20 +1,23 @@
 from collections import UserDict
-
+from functools import wraps
 
 #⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶
-
 
 #Базовий клас для полів запису
 class Field:
     def __init__(self, value: str):
         self.value = value
 
+    def __eq__(self, other):
+        return isinstance(other, Field) and self.value == other.value
+
+    def __hash__(self):
+        return hash(self.value)
+    
     def __str__(self):
         return str(self.value)
 
-
 #⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶
-
 
 #Клас для зберігання імені контакту. Обов'язкове поле.
 class Name(Field):
@@ -22,26 +25,19 @@ class Name(Field):
         if not isinstance(value, str) or not value:
             raise ValueError("[ERROR] Ім'я невірного формату.")
         super().__init__(value)
-        
         self.value = value
 
-
 #⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶
-
 
 #Клас для зберігання номера телефону. Має валідацію формату (10 цифр).
 class Phone(Field):
     def __init__(self, value: str):
+        if not isinstance(value, str) or not len(value) == 10 or not value.isdigit():
+            raise ValueError(f"[ERROR] Номер {value} невірного формату.")
         super().__init__(value)
-        
-        if len(value) == 10:
-            self.number = value
-        else:
-            self.number = None
-
+        self.value = value
 
 #⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶
-
 
 #Клас для зберігання інформації про контакт, включаючи ім'я та список телефонів
 class Record:
@@ -57,156 +53,158 @@ class Record:
 
 # -----------------------------------------------------------------------------
 
+    def validation(idx: int, mode: str = "raise", default=None):
+        '''
+        Validation number
+
+        ● idx - index for argument
+
+        ● mode - checking a value in List:
+            raise or return (default=None)
+            mode=other - raise ValueError
+        '''
+
+        def decorator(func):
+            """ Декоратор валідує номер та його наявність у списку (об'єкти Phone хешовані за атрибутом self.value) """
+            @wraps(func)
+            def wrapper(self, *args, **kwargs):
+                num = args[idx]
+                phone = Phone(num)
+
+                if phone not in self.phones:
+                    if mode == "raise":
+                        raise ValueError(f"[ERROR] Номер {num} не існує.")
+                    elif mode == "return":
+                        return default
+                    else:
+                        raise ValueError(f"Декоратор не підтримує аргумент {mode}")
+                    
+                return func(self, *args, **kwargs)
+            return wrapper
+        return decorator
+
+# -----------------------------------------------------------------------------
+
     #Додавання телефонів
     def add_phone(self, num: str):
-        phone = Phone(num)
-
-        if phone.number is not None:
-            self.phones.append(phone)
-            print(f"Номер додано до контакту {self.name.value}")
-        else:
-            print(f"Помилка валідації.")
+        self.phones.append(Phone(num))
 
 # -----------------------------------------------------------------------------
 
+    @validation(0, mode="raise")        # mode="raise" (для зручності читання)
     #Видалення телефонів
     def delete_phone(self, num: str):
-        flag = False
-        
-        for idx, item in enumerate(self.phones):
-            if item.number == num:
-                self.phones.remove(self.phones[idx])
-                print(f"Номер видалено.")
-                flag = True
-                break
-
-        if not flag:
-            print(f"Номер {num} не знайдено.")
+        self.phones.remove(Phone(num))
 
 # -----------------------------------------------------------------------------
 
+    @validation(0, mode="raise")
     #Редагування телефонів
     def edit_phone(self, old_num: str, new_num: str):
-        flag = False
-        
-        for idx, item in enumerate(self.phones):
-            if item.number == old_num:
-                phone = Phone(new_num)
-
-                if phone.number is not None:
-                    self.phones[idx] = phone
-                    print(f"Номер оновлено.")
-                else:
-                    print(f"Номер не оновлено. Помилка валідації.")
-
-                flag = True
-                break
-            
-        if not flag:
-            print(f"Номер {old_num} не знайдено.")
-
+        self.phones[self.phones.index(Phone(old_num))] = Phone(new_num)
+                                                                                                                                                            
 # -----------------------------------------------------------------------------
 
+    @validation(0, mode="return")
     #Пошук телефону
-    def find_phone(self, num: str) -> str:
-        flag = False
-        
-        for item in self.phones:
-            if item.number == num:
-                show_phone = item.number
-                flag = True
-                break
-
-        return show_phone if flag else f"Номер {num} не знайдено."
-        
+    def find_phone(self, num: str) -> Phone | None:  
+        return Phone(num)
+             
 # -----------------------------------------------------------------------------
 
     def __str__(self):
-        return f"Contact name: {self.name.value}, phones: {'; '.join(p.number for p in self.phones)}"
+        return f"Contact name: {self.name.value}, phones: {'; '.join(p.value for p in self.phones)}"
     
-
 #⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶
-
 
 #Клас для зберігання та управління записами
 class AddressBook(UserDict):
-    def __setitem__(self, key, value):
-        super().__setitem__(key, value)
 
-    def __getitem__(self, key):
-        if isinstance(key, str):
-            for rec in self.data:
-                if rec.name.value == key:
-                    return rec
-            raise KeyError(key)
-        return super().__getitem__(key)
-        
-    def __contains__(self, key):
-        if isinstance(key, str):
-            return any(rec.name.value == key for rec in self.data)
-        return super().__contains__(key)
-    
-    def __delitem__(self, key):
-        if isinstance(key, str):
-            for rec in self.data:
-                if rec.name.value == key:
-                    super().__delitem__(rec)
-                    return
-            raise KeyError(key)
-        return super().__delitem__(key)
+    def key_guard(idx: int, *, typemode=(1, 1), contains=(1, 1), obj=None, variable=None):
+        '''
+        Validation keys
+
+        ● idx - index for argument
+
+        ● obj - validation class obj
+
+        ● typemode - type(str or Record) validation
+            typemode[0] - activate (value=1)
+            typemode[1] - raise (value=1) | return variable=None (value=other)
+
+        ● contains - checking a key in the dict
+            contains[0] - activate (value=1)
+            contains[1] - raise (value=1) | return variable=None (value=other)
+        '''
+
+        def decorator(func):
+            """ Декоратор валідує дві основні умови для ключів (тип даних та наявність у словнику) """
+            @wraps(func)
+            def wrapper(self, *args, **kw):
+                key = args[idx]
+                t   = ([*typemode] if isinstance(typemode, tuple) else [typemode]) + [0, 0]
+                c   = ([*contains] if isinstance(contains, tuple) else [contains]) + [0, 0]
+                
+                params  = {
+                    'typemode': (t[0], t[1]), 
+                    'contains': (c[0], c[1])
+                }
+
+                # Перевірка типу даних
+                if not isinstance(key, str if obj is None else Record) or not key:
+                    match params:
+                        case {'typemode': (1, 1)}:
+                            raise TypeError(f"[ERROR] Ключ {key} невірного типу або формату.")
+                        case {'typemode': (1, _)}:
+                            return variable
+                
+                # Перевірка ключа у словнику
+                if key not in self:
+                    match params:
+                        case {'contains': (1, 1)}:
+                            raise KeyError(f"[ERROR] Ім'я {key} не існує.")
+                        case {'contains': (1, _)}:
+                            return variable
+
+                return func(self, *args, **kw)
+            return wrapper
+        return decorator
 
 # -----------------------------------------------------------------------------
-
+    
+    @key_guard(0, typemode=(1, 1), contains=0, obj=True)
     # Додавання записів
     def add_record(self, rec: Record):
-        key = rec
-        value = rec.phones
-
-        if key in self:
-            print(f"Запис с таким ім'ям вже існує.")
-            return
-
-        self[key] = value
-        print(f"[OK] '{key}' додано до книги контактів.")
+        self[rec.name.value] = rec
 
 # -----------------------------------------------------------------------------
 
+    @key_guard(0, typemode=(1, 1), contains=(1, 1))
     #Пошук записів за іменем
     def find(self, key: str) -> Record | None:
-        if key not in self:
-            print(f"[ERROR] '{key}' не знайдено.")
-            return
-
-        value = self[key]
-        return value
+        return self[key]
 
 # -----------------------------------------------------------------------------
 
+    @key_guard(0, typemode=(1, 1), contains=(1, 1))
     #Видалення записів за іменем
     def delete(self, key: str):
-        if key not in self:
-            print(f"[ERROR] '{key}' не знайдено.")
-            return
-
         del self[key]
-        print(f"[OK] Contact '{key}' видалено.")
 
 # -----------------------------------------------------------------------------
 
     def __str__(self):
         show_data = ''.join([
-            f"\nContact name: {key.name.value}\n\n" +
+            f"\nContact name: {key}\n\n" +
             ''.join(
-                f"{idx:^4}|{item.number:^18}|\n"
-                for idx, item in enumerate(value, start=1)
+                f"{idx:^4}|{item.value:^18}|\n"
+                for idx, item in enumerate(value.phones, start=1)
             )
             for key, value in self.items()
         ])
         return show_data
     
-
 #⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶⊷⊶
-
 
 # Створення нової адресної книги
 book = AddressBook()
@@ -236,6 +234,10 @@ print(john)  # Виведення: Contact name: John, phones: 1112223333; 55555
 # Пошук конкретного телефону у записі John
 found_phone = john.find_phone("5555555555")
 print(f"{john.name}: {found_phone}")  # Виведення: John: 5555555555
+
+
+john.delete_phone("1112223333")
+print(john)
 
 # Видалення запису
 book.delete("John")
