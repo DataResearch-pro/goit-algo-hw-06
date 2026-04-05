@@ -78,7 +78,7 @@ def validator(idx=0, *, typemode=(1, 1), contains=0, obj=None, variable=None):
             if FLAG_CONTAINS:                        
                 match params:
                     case {'contains': (_, 1)}:
-                        raise KeyError(f"[ERROR] Аргумент {item} не існує.")
+                        raise ValueError(f"[ERROR] Аргумент {item} не існує.")
                     case {'contains': (_, _)}:
                         return variable
         
